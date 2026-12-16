@@ -25,6 +25,9 @@ jobs:
   docker:
     needs: lint-test
     runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+      version: ${{ steps.version.outputs.value }}
     permissions:
       contents: read
       packages: write
@@ -77,4 +80,37 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Push scanned image
-        run: docker push --all-tags "$IMAGE"
+        id: publish
+        shell: bash
+        run: |
+          docker push --all-tags "$IMAGE" | tee push.log
+          digest=$(awk -v tag="sha-$GITHUB_SHA:" '$1 == tag && $2 == "digest:" {print $3}' push.log)
+          test -n "$digest"
+          echo "image=$IMAGE@$digest" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: docker
+    runs-on: ubuntu-latest
+    permissions:
+      packages: read
+    env:
+      IMAGE: ${{ needs.docker.outputs.image }}
+      APP_VERSION: ${{ needs.docker.outputs.version }}
+    steps:
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Start published image
+        run: |
+          docker pull "$IMAGE"
+          docker run -d --name smoke -p 127.0.0.1:8000:8000 "$IMAGE"
+      - name: Check health and version
+        shell: bash
+        run: |
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 --max-time 5 \
+            http://localhost:8000/health | jq -e 'select(.status == "ok")'
+          curl -fsS --max-time 5 http://localhost:8000/ | \
+            jq -e --arg version "$APP_VERSION" 'select(.version == $version)'
