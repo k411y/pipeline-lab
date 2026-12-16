@@ -1,3 +1,5 @@
+name: hw3-app
+
 services:
   app:
     image: localhost:8081/docker-release-local/pipeline-lab:${APP_TAG:-1.0.0}
