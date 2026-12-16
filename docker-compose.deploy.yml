@@ -1,0 +1,6 @@
+services:
+  app:
+    image: localhost:8081/docker/k411y/pipeline-lab:${APP_TAG:-latest}
+    ports:
+      - '127.0.0.1:8080:8000'
+    restart: unless-stopped
