@@ -1,8 +1,10 @@
 # ДЗ 3. Сквозной CI/CD-пайплайн
 
-Учебное Flask-приложение для лабораторной по GitHub Actions, Docker и Artifactory. `/` показывает версию приложения, а `/health` проверяет, что приложение отвечает.
+Небольшое приложение на Flask. `/` показывает версию, а `/health` отвечает `{"status":"ok"}`.
 
-## Локальная проверка в PowerShell
+При пуше ветки `main` или тега `v*` GitHub Actions проверяет код, собирает образ, сканирует его Trivy и публикует в GHCR. Для деплоя Docker Compose берёт образ из Artifactory.
+
+## Как запустить локально
 
 ```powershell
 python -m venv venv
@@ -12,24 +14,33 @@ python -m venv venv
 .\venv\Scripts\python.exe -m flask --app app/app.py run --port 8000
 ```
 
-В другом терминале проверьте `curl.exe http://localhost:8000/` и `curl.exe http://localhost:8000/health`.
-
-## Стенд Artifactory
-
-При первом запуске создайте локальный ключ и запустите стенд.
+В другом терминале можно проверить, что приложение отвечает.
 
 ```powershell
-.\venv\Scripts\python.exe -c "from pathlib import Path; import secrets; p = Path('jcr-keys/master.key'); p.parent.mkdir(exist_ok=True); p.touch(exist_ok=False); p.write_text(secrets.token_hex(32), encoding='ascii')"
-docker compose up -d
+curl.exe http://localhost:8000/
+curl.exe http://localhost:8000/health
 ```
 
-На следующих запусках используйте существующий ключ. Интерфейс Artifactory открывается на `http://localhost:8082`, адрес Docker-реестра — `localhost:8081`.
+## Как настроить Artifactory
 
-После активации JFrog задайте Base URL `http://localhost:8081`. Создайте удалённый Docker-репозиторий `docker-ghcr` с URL `https://ghcr.io`, виртуальный `docker` с включённым `docker-ghcr`, а также два локальных Docker-репозитория `docker-staging-local` и `docker-release-local`. Пакет GHCR открыт для чтения.
+Перед первым запуском создай ключ для локального стенда.
+
+```powershell
+New-Item -ItemType Directory -Force jcr-keys | Out-Null
+.\venv\Scripts\python.exe -c "from secrets import token_hex; open('jcr-keys/master.key', 'x', encoding='ascii').write(token_hex(32))"
+```
+
+Запусти `docker compose up -d` и открой интерфейс на `http://localhost:8082`. В мастере настройки укажи Base URL `http://localhost:8081`.
+
+Создай Docker-репозитории в Artifactory.
+
+- Удалённый `docker-ghcr` с адресом `https://ghcr.io`.
+- Виртуальный `docker`, в который входит `docker-ghcr`.
+- Локальные `docker-staging-local` и `docker-release-local`.
 
 ## Деплой и откат
 
-Для promotion настройте JFrog CLI на `http://localhost:8082` командой `jf c add`. В PowerShell выполните следующие команды для версии `1.0.0`.
+Подключи JFrog CLI к `http://localhost:8082` через `jf c add`. Ниже пример для `1.0.0`. Образ сначала попадает в staging, затем копируется в release.
 
 ```powershell
 docker login localhost:8081
@@ -48,4 +59,4 @@ curl.exe -fsS http://localhost:8080/
 docker compose -f docker-compose.deploy.yml ps
 ```
 
-Чтобы откатиться, задайте в `APP_TAG` предыдущую версию из release и повторите `pull` и `up -d`.
+Для отката укажи в `APP_TAG` предыдущую версию из release и снова выполни `docker compose -f docker-compose.deploy.yml pull` и `docker compose -f docker-compose.deploy.yml up -d`.
