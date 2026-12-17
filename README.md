@@ -23,16 +23,16 @@ curl.exe http://localhost:8000/health
 
 ## Как настроить Artifactory
 
-Перед первым запуском создай ключ для локального стенда.
+Перед первым запуском создаем ключ
 
 ```powershell
 New-Item -ItemType Directory -Force jcr-keys | Out-Null
 .\venv\Scripts\python.exe -c "from secrets import token_hex; open('jcr-keys/master.key', 'x', encoding='ascii').write(token_hex(32))"
 ```
 
-Запусти `docker compose up -d` и открой интерфейс на `http://localhost:8082`. В мастере настройки укажи Base URL `http://localhost:8081`.
+Запускаем `docker compose up -d` и открываем интерфейс на `http://localhost:8082`. В мастере настройки указать Base URL `http://localhost:8081`.
 
-Создай Docker-репозитории в Artifactory.
+Создать Docker-репозиторий в Artifactory.
 
 - Удалённый `docker-ghcr` с адресом `https://ghcr.io`.
 - Виртуальный `docker`, в который входит `docker-ghcr`.
@@ -40,7 +40,7 @@ New-Item -ItemType Directory -Force jcr-keys | Out-Null
 
 ## Деплой и откат
 
-Подключи JFrog CLI к `http://localhost:8082` через `jf c add`. Ниже пример для `1.0.0`. Образ сначала попадает в staging, затем копируется в release.
+Подключаем JFrog CLI к `http://localhost:8082` через `jf c add`. Ниже пример для `1.0.0`. Образ сначала попадает в staging, затем копируется в release.
 
 ```powershell
 docker login localhost:8081
@@ -59,4 +59,4 @@ curl.exe -fsS http://localhost:8080/
 docker compose -f docker-compose.deploy.yml ps
 ```
 
-Для отката укажи в `APP_TAG` предыдущую версию из release и снова выполни `docker compose -f docker-compose.deploy.yml pull` и `docker compose -f docker-compose.deploy.yml up -d`.
+Для отката указываем в `APP_TAG` предыдущую версию из release и снова выполняем `docker compose -f docker-compose.deploy.yml pull` и `docker compose -f docker-compose.deploy.yml up -d`.
